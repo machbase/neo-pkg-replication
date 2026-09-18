@@ -14,7 +14,7 @@ Replication Job을 만들기 전에 먼저 연결할 서버를 등록해야 합�
 
 좌측 사이드바 상단의 `dns` 아이콘을 클릭하면 **Server Settings** 창이 열립니다.
 
-![Server Settings 목록 화면]({{< asset "images/server-settings-list.png" >}})
+![Server Settings 목록 화면](/images/server-settings-list.png)
 
 ## 먼저 권장하는 방식
 
@@ -34,11 +34,12 @@ Replication Job을 만들기 전에 먼저 연결할 서버를 등록해야 합�
 2. `Name`을 입력합니다.
 3. `Type`에서 `native`를 선택합니다.
 4. `IP`와 `Port`를 입력합니다.
-5. 서버 유형에 맞는 인증 정보를 입력합니다.
-6. 필요하면 **Test connection**으로 연결을 먼저 확인합니다.
-7. **Save**로 저장합니다.
+5. `ID`와 `Password`를 입력합니다.
+6. `Database`를 직접 입력하거나 목록에서 선택합니다.
+7. 필요하면 **Test connection**으로 연결을 먼저 확인합니다.
+8. 새 서버는 **Create**로 저장합니다. 기존 서버를 수정할 때는 **Update**를 누릅니다.
 
-![native 서버 등록 화면]({{< asset "images/server-form-native.png" >}})
+![native 서버 등록 화면](/images/server-form-native.png)
 
 ## 항목 설명
 
@@ -60,8 +61,14 @@ Replication Job을 만들기 전에 먼저 연결할 서버를 등록해야 합�
   - Machbase 계정입니다.
 - `Password`
   - 해당 계정의 비밀번호입니다.
+- `Database`
+  - 이 Server 프로필을 사용하는 Job이 접속할 Database입니다.
+  - 기본값은 `MACHBASEDB`입니다.
+  - 이름을 직접 입력하거나 오른쪽 목록 버튼을 눌러 선택할 수 있습니다.
 
-기본적인 Source/Target 복제는 보통 이 입력만으로 충분합니다.
+새 `native` 서버에서 Database 목록을 열려면 먼저 `ID`와 `Password`를 입력해야 합니다. 목록에는 `KIND='ACTIVE'`이고 현재 계정이 사용할 수 있는 `CAN_USE=1` Database만 표시됩니다.
+
+Source용 Database는 `READ_ONLY`여도 사용할 수 있습니다. Database에 데이터를 쓰는 Target으로 사용하려면 `READ_WRITE`여야 합니다.
 
 ## 다른 서버 유형
 
@@ -109,6 +116,7 @@ Replication Job을 만들기 전에 먼저 연결할 서버를 등록해야 합�
   - 저장된 서버의 연결 정보를 수정합니다.
   - 기존 서버를 수정할 때는 `Name`과 `Type`은 고정됩니다.
   - 비밀번호나 토큰을 비워 두면 기존 값이 유지됩니다.
+  - 실행 중인 Job이 사용하는 서버 정보를 바꾼 경우에는 해당 Job을 정지한 뒤 다시 시작해야 변경 내용이 적용됩니다.
 - `Delete`
   - 서버를 삭제합니다.
   - 이 서버를 참조하는 Job이 있으면 삭제할 수 없습니다.

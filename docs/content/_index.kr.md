@@ -12,7 +12,7 @@ Machbase Neo 좌측 사이드 패널에는 사용 가능한 패키지 목록이 
 
 설치에는 약간의 시간이 걸릴 수 있으므로, 완료될 때까지 잠시 기다립니다.
 
-![패키지 설치 화면]({{< asset "images/package-install.png" >}})
+![패키지 설치 화면](/images/package-install.png)
 
 ## 이 문서에서 다루는 내용
 
@@ -38,7 +38,7 @@ Machbase Neo 좌측 사이드 패널에는 사용 가능한 패키지 목록이 
 - 메인 화면: 선택한 Job의 상세 상태 또는 Job 생성/수정 화면
 - 모달 창: Server 등록/수정, 로그 파일 조회, 태그 선택, 경고 확인
 
-![Replication 메인 화면]({{< asset "images/dashboard-main.png" >}})
+![Replication 메인 화면](/images/dashboard-main.png)
 
 ## 문서 목록
 

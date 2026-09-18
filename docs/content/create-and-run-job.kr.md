@@ -14,12 +14,13 @@ weight: 30
 
 좌측 사이드바 상단의 `+` 버튼을 클릭하면 **New Replication Job** 화면이 열립니다.
 
-![Job 생성 화면 전체]({{< asset "images/job-form-overview.png" >}})
+![Job 생성 화면 전체](/images/job-form-overview.png)
 
 ## 1. Job 이름
 
 `Job` 섹션에서 이름을 입력합니다.
 
+- Job 이름은 반드시 입력해야 합니다.
 - 영문, 숫자, `_`, `-`만 사용하는 것이 안전합니다.
 - Job을 생성한 뒤에는 이름을 수정할 수 없습니다.
 
@@ -27,23 +28,26 @@ weight: 30
 
 각각의 Database 카드에서 서버와 테이블을 선택합니다.
 
+Job 화면에서 Database를 따로 선택하지는 않습니다. Job은 선택한 Server 프로필에 저장된 Database를 사용합니다.
+
 ### Source Database
 
 - 복제할 데이터를 읽어 올 서버를 선택합니다.
 - Source 선택 목록에는 일반적으로 `native`, `http` 서버만 표시됩니다.
-- 서버를 바꾸면 기존에 잡혀 있던 컬럼 매핑과 메타 매핑이 초기화됩니다.
-- 테이블을 바꾸면 기존 매핑과 파이프라인 규칙이 초기화될 수 있으므로 주의해야 합니다.
+- Source는 `READ_ONLY` 또는 `READ_WRITE` Database를 사용할 수 있습니다.
+- Source 서버나 테이블을 바꾸면 컬럼 매핑과 메타 매핑이 초기화됩니다. Replication Target Condition은 `ALL`로 바뀌고, Data Pipeline Builder의 규칙은 지워집니다.
 
 ### Target Database
 
 - 데이터를 보낼 서버를 선택합니다.
+- 일반 Database Target은 `READ_WRITE` Database를 사용해야 합니다.
 - Target에서는 `native`, `http`, `mqtt-api`, `mqtt-publish`를 사용할 수 있습니다.
 - `mqtt-api`, `mqtt-publish` 서버는 Target에서만 선택됩니다.
 - 일반 DB를 선택한 경우에는 대상 테이블을 선택합니다.
 - `mqtt-publish` 서버를 선택한 경우에는 테이블 선택 대신 **Topic** 입력 칸이 나타납니다.
 - 같은 Machbase Neo 인스턴스의 동일한 물리 테이블을 Source와 Target으로 지정할 수 없습니다.
 
-테이블 선택 목록에는 로컬 DB의 TAG/LOG 논리 테이블만 표시됩니다. mounted DB 또는 backup 테이블은 표시되지 않습니다.
+테이블 선택 목록에는 선택한 Server 프로필의 Database에 있는 TAG/LOG 논리 테이블만 표시됩니다. 테이블은 owner별로 묶이고 각 항목에는 TAG 또는 LOG 배지가 표시됩니다. `SYS`가 아닌 owner의 테이블은 `OWNER.TABLE` 형식으로 표시되고 저장됩니다. mounted DB 또는 backup 테이블은 표시되지 않습니다.
 
 `mqtt-publish`를 사용할 때는 Topic 형식을 함께 확인해야 합니다.
 
@@ -63,7 +67,7 @@ weight: 30
 
 실무에서는 먼저 Source/Target 테이블을 정확히 고른 뒤, 그 다음에 매핑을 손보는 편이 좋습니다.
 
-![Column Mapping 화면]({{< asset "images/job-form-column-mapping.png" >}})
+![Column Mapping 화면](/images/job-form-column-mapping.png)
 
 ### TAG 메타데이터 동기화
 
@@ -103,7 +107,7 @@ TAG 테이블을 `native` 또는 `http` Target으로 복제하면, 데이터에 
 
 주의할 점:
 
-- Source 테이블을 바꾸면 파이프라인 규칙이 초기화될 수 있습니다.
+- Source 서버나 테이블을 바꾸면 파이프라인 규칙이 초기화됩니다.
 - 숫자형 컬럼과 문자열 컬럼은 지원되는 변환 방식이 다릅니다.
 
 ## 6. Execution Settings
@@ -162,11 +166,11 @@ TAG 테이블을 `native` 또는 `http` Target으로 복제하면, 데이터에 
 - `Cancel`
 - `Save Anyway`
 
-![Validation Warnings 화면]({{< asset "images/job-form-validation-warnings.png" >}})
+![Validation Warnings 화면](/images/job-form-validation-warnings.png)
 
 ## 생성 후 확인할 일
 
-일반적으로는 Job을 생성하면 바로 Replication이 시작되므로, 먼저 사이드바 목록에서 새 Job을 찾은 뒤 선택해서 상태를 확인하면 됩니다.  
+Job을 정상적으로 생성하면 서비스에 등록·기동됩니다. 생성 후 사이드바에서 새 Job을 선택하고 `running` 상태인지 확인합니다.
 생성 직후에는 목록이 다시 읽히면서 다른 Job 상세가 메인 화면에 남아 있을 수 있습니다.
 
 확인할 항목:
@@ -184,13 +188,14 @@ TAG 테이블을 `native` 또는 `http` Target으로 복제하면, 데이터에 
   - 정지된 Job만 수정하는 것이 안전합니다.
   - 실행 중인 Job은 편집 버튼이 비활성화될 수 있습니다.
 - `Delete`
-  - Job 설정과 관련 상태를 제거합니다.
+  - Job 설정, 서비스 등록, PID, checkpoint, 메타데이터 동기화 상태를 제거합니다.
   - 실행 중인 Job은 먼저 정지한 뒤 삭제하는 것이 일반적입니다.
+  - 로그 파일은 Job과 함께 바로 삭제되지 않습니다. 삭제한 Job 화면에서는 Log Files를 다시 열 수 없으므로 필요한 로그는 삭제 전에 다운로드합니다.
 
 ## 사용자 주의사항
 
 - Source 또는 Target 서버를 바꾸면 매핑을 다시 확인해야 합니다.
-- Source 테이블을 바꾸면 Data Pipeline Builder 규칙도 다시 확인해야 합니다.
+- Source 서버나 테이블을 바꾸면 Replication Target Condition과 Data Pipeline Builder를 다시 설정해야 합니다.
 - `mqtt-api`, `mqtt-publish`는 Source 쪽에서 선택되지 않는 것이 정상입니다.
 - Target이 `mqtt-publish`인 경우에는 Topic 값이 유효한지 반드시 확인해야 합니다.
 - `Now`는 신규 데이터 추적에 적합하고, 초기 전체 복제가 필요하면 `Full`을 사용해야 합니다.

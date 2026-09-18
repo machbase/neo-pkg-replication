@@ -24,10 +24,11 @@ It is normal for `mqtt-api` and `mqtt-publish` not to appear in the Source list 
 Check the following:
 
 1. Confirm that you selected the correct server and Port.
-2. Confirm that the connection account can query tables.
-3. Confirm that the table exists in the actual database.
+2. Confirm that the Server profile has the correct Database. The default is `MACHBASEDB`.
+3. Confirm that the connection account can use that Database and query tables.
+4. Confirm that the table exists in that Database and is a TAG or LOG table.
 
-The Replication UI lists only local TAG/LOG logical tables. It is normal for tables from a mounted database or backup to be excluded.
+The Database list includes only `ACTIVE` databases available to the current account (`CAN_USE=1`). The table list includes only TAG/LOG logical tables in the selected Database and groups them by owner.
 
 If the Target is `mqtt-publish`, a Topic field appears instead of the table list.
 
@@ -58,7 +59,7 @@ The job configuration may exist in a config-only state because service registrat
 2. Click `Register` to retry service registration.
 3. When a switch appears after registration, start the job.
 
-In the normal creation flow, a job is registered and started automatically.
+In the normal creation flow, a job is registered as an enabled service and starts automatically. Always confirm that its status becomes `running` after creation.
 
 ### The Edit or Delete Button Is Disabled
 
@@ -96,15 +97,13 @@ Check in this order:
 
 Replication may pause temporarily while a new tag or a changed tag name and metadata are processed.
 
-## 6. A Warning Appears on the Dashboard
+## 6. Dashboard Warnings or Missing Row Counts
 
-Typical causes include:
+If a warning at the top of the dashboard says a table cannot be found, check whether the Source or Target table was removed or renamed. Also check the Database selected in Server Settings.
 
-- The Source or Target table was removed or changed
-- Table row count lookup failed
-- A Server connection failed temporarily
+If the `ROWS` count is not shown, the connection method may not support row counts, or a connection or query may have failed temporarily. Even if no warning appears, test the connection in Server Settings and check the Source and Target tables.
 
-First read the warning at the top of the dashboard and confirm that the Source/Target servers and tables still exist. If the error continues, open Live Logs. If you need earlier records, inspect the files in Log Files.
+If the problem continues, open Live Logs. If you need earlier records, inspect the files in Log Files.
 
 ## 7. Live Logs Are Empty or Disconnected
 
@@ -134,9 +133,11 @@ Related fields may be reset so that settings from the previous schema do not rem
 
 - Changing a server resets the table selection and column/metadata mapping.
 - Changing a table resets the column/metadata mapping.
-- Changing the Source table may reset Replication Target Condition and Data Pipeline Builder rules.
+- Changing the Source server or table resets Replication Target Condition to `ALL` and clears all Data Pipeline Builder rules.
 
 After the change, review Table selection, Column Mapping, Replication Target Condition, and Data Pipeline Builder in order.
+
+Editing a Server profile is different: it does not restart jobs that are already using that profile. Stop and start each related job to apply the changed connection information.
 
 ## Navigation
 

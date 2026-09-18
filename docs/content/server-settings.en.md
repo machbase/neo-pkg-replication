@@ -14,7 +14,7 @@ Other server types are also supported, but this manual only summarizes the main 
 
 Click the `dns` icon at the top of the left sidebar to open the **Server Settings** window.
 
-![Server Settings list screen]({{< asset "images/server-settings-list.png" >}})
+![Server Settings list screen](/images/server-settings-list.png)
 
 ## Recommended Starting Point
 
@@ -34,11 +34,12 @@ The examples in this manual are also based on `native`.
 2. Enter `Name`.
 3. Select `native` for `Type`.
 4. Enter `IP` and `Port`.
-5. Enter the authentication fields required for that server type.
-6. If needed, run **Test connection** first.
-7. Click **Save**.
+5. Enter `ID` and `Password`.
+6. Enter a Database name, or open the Database list and select one.
+7. If needed, run **Test connection** first.
+8. Click **Create** for a new server. When editing an existing server, click **Update**.
 
-![native server registration screen]({{< asset "images/server-form-native.png" >}})
+![native server registration screen](/images/server-form-native.png)
 
 ## Field Descriptions
 
@@ -60,8 +61,18 @@ The examples in this manual are also based on `native`.
   - The Machbase account ID.
 - `Password`
   - The password for that account.
+- `Database`
+  - The database used by jobs that select this Server profile.
+  - The default value is `MACHBASEDB`.
+  - You can enter the name directly or select it from the available Database list.
+  - The list shows databases that are `ACTIVE` and available to the current account (`CAN_USE=1`).
 
-For basic Source/Target replication, these fields are usually enough.
+For a new `native` Server, enter both `ID` and `Password` before opening the Database list.
+
+The selected Database must have the access mode required by its role:
+
+- A Source may use a `READ_ONLY` or `READ_WRITE` Database.
+- A regular database Target must use a `READ_WRITE` Database.
 
 ## Other Server Types
 
@@ -109,6 +120,7 @@ You can run the test before saving the server, and you can also test an already 
   - Modifies the saved server connection information.
   - When editing an existing server, `Name` and `Type` remain fixed.
   - If you leave the password or token blank, the existing value is kept.
+  - Editing a Server profile does not restart jobs that already use it. Stop and start each related job to apply the new connection information.
 - `Delete`
   - Deletes the server.
   - A server cannot be deleted while it is referenced by a job.
@@ -117,6 +129,7 @@ You can run the test before saving the server, and you can also test an already 
 ## Notes
 
 - For a Source server, it is a good idea to test whether table lookup actually works.
+- Jobs use the Database saved in the selected Server profile.
 - It is normal that `mqtt-api` and `mqtt-publish` do not appear on the Source side.
 - If the Target is `mqtt-publish`, data is sent to a **Topic** instead of a table.
 - On the edit screen, existing passwords or tokens are kept even if you do not enter them again.

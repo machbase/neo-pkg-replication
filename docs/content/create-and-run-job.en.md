@@ -14,36 +14,40 @@ Other server types can also be selected, but for most users it is easier to star
 
 Click the `+` button at the top of the left sidebar to open the **New Replication Job** screen.
 
-![Full job creation screen]({{< asset "images/job-form-overview.png" >}})
+![Full job creation screen](/images/job-form-overview.png)
 
 ## 1. Job Name
 
 Enter the name in the `Job` section.
 
-- It is safest to use letters, numbers, `_`, and `-`.
+- The job name is required.
+- Use letters, numbers, `_`, and `-`.
 - The job name cannot be changed after the job is created.
 
 ## 2. Source Database / Target Database
 
 Use the Database cards to select the server and table for each side.
 
+Each job uses the Database saved in its selected Server profile. The table selector therefore shows tables from that Database, not from every Database on the server.
+
 ### Source Database
 
 - Select the server to read data from.
 - The Source list usually shows only `native` and `http`.
-- Changing the server resets existing column mapping and meta mapping.
-- Changing the table may also reset existing mapping and pipeline rules.
+- A Source Database may be `READ_ONLY` or `READ_WRITE`.
+- Changing the Source server or table resets the column and metadata mappings. It also sets `Replication Target Condition` to `ALL` and clears the Data Pipeline Builder rules.
 
 ### Target Database
 
 - Select the server to write data to.
+- A regular database Target must use a `READ_WRITE` Database.
 - The Target side can use `native`, `http`, `mqtt-api`, and `mqtt-publish`.
 - `mqtt-api` and `mqtt-publish` appear only on the Target side.
 - If you select a regular DB target, choose the target table.
 - If you select `mqtt-publish`, a **Topic** field appears instead of a table selector.
 - The same physical table in the same Machbase Neo instance cannot be used as both Source and Target.
 
-The table selector lists only local TAG/LOG logical tables. Tables from a mounted database or backup are not shown.
+The table selector lists only TAG/LOG logical tables in the selected Server profile's current Database. Tables are grouped by owner and show a TAG or LOG badge. A table outside the `SYS` owner is shown and saved as `OWNER.TABLE`.
 
 When using `mqtt-publish`, make sure the Topic format is valid.
 
@@ -63,7 +67,7 @@ In `Column Mapping`, you define how Source columns map to Target columns.
 
 In practice, it is usually best to select the correct Source and Target tables first, and then adjust the mapping.
 
-![Column Mapping screen]({{< asset "images/job-form-column-mapping.png" >}})
+![Column Mapping screen](/images/job-form-column-mapping.png)
 
 ### TAG Metadata Synchronization
 
@@ -103,7 +107,7 @@ The condition blocks in this section work together with the key column selected 
 
 Things to keep in mind:
 
-- If you change the Source table, pipeline rules may be reset.
+- If you change the Source server or table, all pipeline rules are cleared.
 - Numeric columns and string columns support different transformation types.
 
 ## 6. Execution Settings
@@ -162,11 +166,12 @@ In that case, you can choose one of the following:
 - `Cancel`
 - `Save Anyway`
 
-![Validation Warnings screen]({{< asset "images/job-form-validation-warnings.png" >}})
+![Validation Warnings screen](/images/job-form-validation-warnings.png)
 
 ## What to Check After Creation
 
-In most cases, replication starts as soon as the job is created, so the next step is to find the new job in the sidebar and select it to check its status.  
+When creation completes normally, the job is registered as an enabled service and starts automatically. Find the new job in the sidebar and select it to confirm that it actually reached the running state.
+
 Right after creation, the list may be refreshed while the main area still shows another job's details.
 
 Check the following:
@@ -184,13 +189,14 @@ In that case, it is best to check [Troubleshooting]({{< relref "troubleshooting"
   - It is safest to edit a job only after it has been stopped.
   - The edit button may be disabled while the job is running.
 - `Delete`
-  - Removes the job configuration and related state.
+  - Removes the job configuration, service registration, PID, checkpoint, and related state.
+  - Existing log files remain on the host, but Log Files can no longer be opened from the deleted job's screen. Download any logs you need before deleting the job.
   - In general, stop a running job before deleting it.
 
 ## Notes
 
 - If you change the Source or Target server, review the mapping again.
-- If you change the Source table, review the Data Pipeline Builder rules again.
+- If you change the Source server or table, review Replication Target Condition and rebuild the Data Pipeline Builder rules.
 - It is normal that `mqtt-api` and `mqtt-publish` are not available on the Source side.
 - If the Target is `mqtt-publish`, always validate the Topic value carefully.
 - `Now` is suitable for following only new incoming data. If you need an initial full copy, use `Full`.

@@ -24,10 +24,11 @@ weight: 50
 다음 항목을 확인합니다.
 
 1. 올바른 서버와 Port를 선택했는지 확인합니다.
-2. 연결 계정으로 테이블을 조회할 수 있는지 확인합니다.
-3. 실제 DB에 테이블이 존재하는지 확인합니다.
+2. Server Settings에서 올바른 Database를 선택했는지 확인합니다.
+3. 연결 계정으로 해당 Database의 테이블을 조회할 수 있는지 확인합니다.
+4. 해당 Database에 원하는 TAG 또는 LOG 테이블이 존재하는지 확인합니다.
 
-Replication 화면에는 로컬 DB의 TAG/LOG 논리 테이블만 표시됩니다. mounted DB 또는 backup 테이블이 목록에 나타나지 않는 것은 정상입니다.
+Replication 화면에는 선택한 Database의 TAG/LOG 논리 테이블만 owner별로 표시됩니다. `SYS`가 아닌 owner의 테이블은 `OWNER.TABLE` 형식으로 찾습니다. mounted DB 또는 backup 테이블이 목록에 나타나지 않는 것은 정상입니다.
 
 Target이 `mqtt-publish`라면 테이블 목록 대신 Topic 입력 칸이 표시됩니다.
 
@@ -58,7 +59,7 @@ Job 설정은 존재하지만 service 등록이 완료되지 않은 config-only 
 2. `Register`를 눌러 service 등록을 다시 시도합니다.
 3. 등록 후 스위치가 나타나면 Job을 시작합니다.
 
-일반적인 생성 흐름에서는 Job이 자동으로 등록되고 시작됩니다.
+정상적인 생성 흐름에서는 Job이 자동으로 등록되고 기동됩니다. 생성 후 사이드바에서 `running` 상태인지 확인합니다.
 
 ### Edit 또는 Delete 버튼이 비활성화됨
 
@@ -96,15 +97,13 @@ TAG 테이블을 `native` 또는 `http` Target으로 복제할 때는 필요한 
 
 신규 태그 또는 변경된 태그 이름과 메타데이터를 처리하는 동안 일시적으로 복제가 대기하는 것은 정상일 수 있습니다.
 
-## 6. 대시보드에 warning이 표시됨
+## 6. 대시보드 상단에 경고가 뜨거나 행 수가 보이지 않음
 
-대표적인 원인은 다음과 같습니다.
+대시보드 상단에 테이블을 찾을 수 없다는 경고가 뜨면, Source나 Target 테이블이 삭제되거나 이름이 바뀌지 않았는지 확인합니다. Server Settings에서 선택한 Database도 확인합니다.
 
-- Source 또는 Target 테이블이 삭제되거나 변경됨
-- 테이블 row count 조회에 실패함
-- Server 연결이 일시적으로 실패함
+행 수(`ROWS`)가 보이지 않는 경우에는 해당 연결 방식이 행 수 조회를 지원하지 않거나, 연결·조회에 일시적인 문제가 생겼을 수 있습니다. 상단 경고가 없어도 Server Settings에서 연결을 테스트하고 Source와 Target 테이블을 확인합니다.
 
-먼저 대시보드 상단의 warning 문구를 읽고 Source/Target 서버와 테이블이 실제로 존재하는지 확인합니다. 오류가 계속되면 Live Logs를 열고, 이전 기록이 필요하면 Log Files에서 로그 파일을 확인합니다.
+문제가 계속되면 Live Logs를 열고, 이전 기록이 필요하면 Log Files에서 로그 파일을 확인합니다.
 
 ## 7. Live Logs가 비어 있거나 연결되지 않음
 
@@ -134,7 +133,7 @@ Live Logs는 연결 이후 생성되는 최신 로그를 보여줍니다. 이전
 
 - 서버를 변경하면 테이블 선택과 컬럼/메타 매핑이 초기화됩니다.
 - 테이블을 변경하면 컬럼/메타 매핑이 초기화됩니다.
-- Source 테이블을 변경하면 Replication Target Condition과 Data Pipeline Builder 규칙이 초기화될 수 있습니다.
+- Source 서버나 테이블을 변경하면 Replication Target Condition은 `ALL`로, Data Pipeline Builder는 빈 상태로 초기화됩니다.
 
 변경 후에는 테이블 선택, Column Mapping, Replication Target Condition, Data Pipeline Builder를 순서대로 다시 확인합니다.
 

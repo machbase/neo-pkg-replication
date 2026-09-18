@@ -14,7 +14,7 @@ Select the Replication package and click the `Install` button to install it.
 
 Installation may take a short time, so wait until it is completed.
 
-![Package installation screen]({{< asset "images/package-install.png" >}})
+![Package installation screen](/images/package-install.png)
 
 ## What This Manual Covers
 
@@ -40,7 +40,7 @@ Installation may take a short time, so wait until it is completed.
 - Main area: selected job details or the job create/edit form
 - Modal windows: server add/edit, log file viewer, tag selection, and warning dialogs
 
-![Replication main screen]({{< asset "images/dashboard-main.png" >}})
+![Replication main screen](/images/dashboard-main.png)
 
 ## Documents
 

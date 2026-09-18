@@ -16,14 +16,23 @@ Main items to check:
 - Job name
 - Current status badge
 - SOURCE / TARGET server and table
-- Checkpoint-based progress information
-- Source / target row count
-- Partition gap information
+- Rows processed (`ROWS PROCESSED`) and processing rate (`rows/s`)
+- Source / target row count, when available
+- Total `GAP` and per-partition gap, when checkpoint data is available
 - Warning messages
 - Logging settings
 - Live Logs button
 
-![Job detail dashboard screen]({{< asset "images/dashboard-job-detail.png" >}})
+These values describe different parts of the job:
+
+- The status badge shows whether the service is running or stopped.
+- `REPLICATING` and `IDLE STATE` describe current activity while the service is running.
+- `ROWS PROCESSED` is the cumulative processed count recorded in checkpoints, and `rows/s` is the recent processing rate.
+- `GAP` is the sum of checkpoint progress gaps for all partitions, not the difference between the Source and Target table row counts.
+- SOURCE / TARGET row counts are separate, best-effort table counts and may be temporarily unavailable.
+- Warning messages identify Source or Target tables that could not be found.
+
+![Job detail dashboard screen](/images/dashboard-main.png)
 
 ## Status Meanings
 
@@ -40,24 +49,13 @@ The most common states shown in the dashboard and sidebar are:
 
 ## Warning Messages
 
-Warnings related to the Source or Target may appear at the top of the dashboard.
-
-Examples include:
-
-- Source table not found
-- Target table not found
-- Row count lookup failed
-
-During operations, it is usually best to check the warning text first and then check the logs.
+If a Source or Target table cannot be found, a warning appears at the top of the dashboard. Read the message and check the table name and server settings.
 
 ## SOURCE / TARGET Row Count
 
-The dashboard may show the current row count for the source and target.
+The current row count for each Source and Target table is shown as `ROWS`. Use these counts to check how much data is stored in each table.
 
-- If a value is shown, it means the current row count of that table.
-- If it is empty, that method may not support row count lookup, or the value may be temporarily unavailable.
-
-This is useful when you want to quickly compare the amount of replicated data.
+The count may not appear if the connection method does not support row counts, or if a connection or query fails. This can happen without a warning at the top of the dashboard, so also check the connection in Server Settings.
 
 ## Live Logs
 
@@ -82,11 +80,13 @@ Available actions in the UI:
 
 Live Logs are best for checking current activity, while **Log Files** are better for reviewing or saving older logs.
 
-![Live Logs screen]({{< asset "images/dashboard-live-logs.png" >}})
+![Live Logs screen](/images/dashboard-live-logs.png)
 
 ## Open Log Files
 
 Click **Log Files** in the Logging Controls area to open the log file list for the current job.
+
+Deleting a job does not remove its existing log files from the host. However, after deletion there is no job detail screen from which to open **Log Files**, so download any required logs before deleting the job.
 
 ## Log File List
 
@@ -100,7 +100,7 @@ Typical items shown are:
 
 If older rotated files exist, they may also appear in the list.
 
-![Log file list screen]({{< asset "images/log-files-list.png" >}})
+![Log file list screen](/images/log-files-list.png)
 
 Log files are managed according to these rules:
 
@@ -121,6 +121,8 @@ Available actions:
 - File download is done from the file list screen
 
 Log level tags are highlighted in the form TRACE, DEBUG, INFO, WARN, and ERROR.
+
+![Log file detail screen](/images/log-file-detail.png)
 
 ## Recommended Check Order During Operation
 

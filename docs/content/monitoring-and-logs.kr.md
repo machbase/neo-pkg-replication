@@ -16,14 +16,16 @@ Job을 선택하면 우측 상세 화면에 상태 정보가 표시됩니다.
 - Job 이름
 - 현재 상태 배지
 - SOURCE / TARGET 서버와 테이블
-- checkpoint 기준 진행 정보
-- source / target row count
-- partition gap 정보
+- `ROWS PROCESSED`로 표시되는 처리한 행 수와 `rows/s` 처리 속도
+- source / target row count(조회할 수 있을 때만 표시)
+- 전체 `GAP`과 partition별 gap(checkpoint가 있을 때만 표시)
 - 경고 메시지
 - 로그 설정
 - Live Logs 버튼
 
-![Job 상세 대시보드 화면]({{< asset "images/dashboard-job-detail.png" >}})
+![Job 상세 대시보드 화면](/images/dashboard-main.png)
+
+`ROWS PROCESSED`는 checkpoint에 기록된 누적 처리량이고, `rows/s`는 최근 처리 속도입니다. `GAP`은 Source와 Target의 전체 row count 차이가 아니라 partition별 checkpoint 진행 차이를 합한 값입니다. Source 또는 Target의 row count를 조회할 수 없으면 해당 값이 생략될 수 있고, checkpoint가 아직 없으면 `GAP`도 표시되지 않습니다.
 
 ## 상태 해석
 
@@ -40,24 +42,13 @@ Job을 선택하면 우측 상세 화면에 상태 정보가 표시됩니다.
 
 ## 경고 메시지
 
-대시보드 상단에는 Source 또는 Target 관련 경고가 표시될 수 있습니다.
-
-예를 들어 다음과 같은 상황에서 경고가 나타날 수 있습니다.
-
-- Source 테이블을 찾을 수 없음
-- Target 테이블을 찾을 수 없음
-- row count 조회 불가
-
-운영 중에는 먼저 경고 문구를 확인하고, 그 다음 로그를 보는 순서가 좋습니다.
+Source나 Target 테이블을 찾을 수 없으면 대시보드 상단에 경고가 표시됩니다. 경고 문구를 읽고 해당 테이블의 이름과 서버 설정을 확인합니다.
 
 ## SOURCE / TARGET row count
 
-대시보드에는 source와 target의 현재 row count가 표시될 수 있습니다.
+Source와 Target의 현재 행 수는 `ROWS`로 표시됩니다. 이 값을 보고 각 테이블에 저장된 데이터 양을 확인할 수 있습니다.
 
-- 값이 보이면 현재 테이블 기준 개수를 뜻합니다.
-- 비어 있으면 해당 방식에서는 조회를 지원하지 않거나 일시적으로 확인되지 않은 상태일 수 있습니다.
-
-이 값은 운영자가 복제량을 빠르게 확인하는 데 유용합니다.
+행 수 조회를 지원하지 않는 연결 방식이거나, 연결·조회 문제로 값을 확인하지 못하면 `ROWS`가 표시되지 않을 수 있습니다. 행 수가 보이지 않아도 상단 경고가 없을 수 있으므로, Server Settings에서 연결 상태도 확인합니다.
 
 ## 실시간 로그 보기
 
@@ -82,7 +73,7 @@ Job을 선택하면 우측 상세 화면에 상태 정보가 표시됩니다.
 
 실시간 로그는 실행 중 상태를 빠르게 확인하는 데 적합하고, 과거 로그 전체 조회나 저장은 **Log Files** 쪽이 더 적합합니다.
 
-![Live Logs 화면]({{< asset "images/dashboard-live-logs.png" >}})
+![Live Logs 화면](/images/dashboard-live-logs.png)
 
 ## Log Files 열기
 
@@ -100,7 +91,7 @@ Logging Controls 영역의 **Log Files** 버튼을 누르면 현재 Job의 로�
 
 과거의 로그 파일이 남아 있다면 목록에서 함께 보일 수 있습니다.
 
-![로그 파일 목록 화면]({{< asset "images/log-files-list.png" >}})
+![로그 파일 목록 화면](/images/log-files-list.png)
 
 로그 파일은 다음 규칙으로 관리됩니다.
 
@@ -122,6 +113,8 @@ Logging Controls 영역의 **Log Files** 버튼을 누르면 현재 Job의 로�
 
 로그 레벨 태그는 TRACE, DEBUG, INFO, WARN, ERROR 형태로 강조 표시됩니다.
 
+![로그 파일 내용 화면](/images/log-file-detail.png)
+
 ## 운영 중 권장 확인 순서
 
 문제가 의심될 때는 다음 순서로 확인하면 됩니다.
@@ -140,6 +133,7 @@ Logging Controls 영역의 **Log Files** 버튼을 누르면 현재 Job의 로�
 - 로그 레벨을 제한적으로 설정하면 Live Logs에 거의 아무 내용도 보이지 않을 수 있습니다.
 - 로그가 많으면 파일 내용이 페이지 단위로 나뉘어 보일 수 있습니다.
 - 로그 레벨을 너무 낮게 두면 파일이 빠르게 증가할 수 있습니다.
+- Job을 삭제해도 로그 파일은 호스트에서 바로 삭제되지 않습니다. 다만 삭제한 Job 화면에서는 Log Files를 다시 열 수 없으므로 필요한 파일은 Job 삭제 전에 다운로드합니다.
 
 ## 문서 이동
 
