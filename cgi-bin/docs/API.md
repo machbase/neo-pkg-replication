@@ -419,6 +419,7 @@ curl -sS -X POST -H 'Content-Type: application/json' \
 ### `GET /api/rc?name=...`
 
 - `checkpointStatus` 는 logical table 기준의 현재 상태 보조 정보다.
+- `checkpoints[*].max_rid` 는 선택한 source database의 입력 진행 경계다. TAG는 `V$STORAGE_TAG_TABLES.TABLE_END_RID - 1`, LOG는 `V$STORAGE_DC_TABLES.END_RID - 1`을 사용한다. DELETE/Retention 후에도 경계가 유지될 수 있으므로 현재 보관 행의 최대 RID나 행 수로 해석하지 않는다.
 - `source_row_count`, `target_row_count` 는 `COUNT(*)` 성공 시 문자열로 내려가며, 조회할 수 없으면 빈 문자열(`""`)이다.
 - `mqtt-publish` target 은 query가 불가능하므로 `target_row_count` 는 항상 빈 문자열이고 target dropped 경고도 생성하지 않는다.
 - source 또는 target 테이블이 제거된 것으로 판정되면 `checkpointStatus.warnings` 에 `{ code, side, table, message }` 형식의 경고가 추가된다.

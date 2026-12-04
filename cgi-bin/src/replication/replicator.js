@@ -277,7 +277,8 @@ class Replicator {
     let fileNames = null;
     try {
       fileNames = fs.readdirSync(checkpointDir)
-        .filter((name) => name.endsWith('.json') && name !== 'meta-sync.json');
+        // Metadata state files have their own schema and are not partition checkpoints.
+        .filter((name) => name.endsWith('.json') && name !== 'meta-sync.json' && name !== 'meta-name-map.json');
     } catch (err) {
       if (err && err.code === 'ENOENT') return false;
       getLogger().error('replicator', {

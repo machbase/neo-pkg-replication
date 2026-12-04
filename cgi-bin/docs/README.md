@@ -151,6 +151,15 @@ _TAG_DATA_3  --+
 2. **STARTUP_INTEGRITY** - TAG 테이블 재시작 시, 대상 DB 기록 확인 후 안전한 재개 지점 산출.
 3. **STEADY_REPLICATION** - `read -> append -> checkpoint -> sleep` 루프 반복.
 
+입력 경계는 데이터 전체의 `MAX(_RID)` 대신 TAG/LOG storage table 통계로 조회한다.
+연결 시 선택한 database 안에서 물리 테이블 ID와 tablespace를 확인해 보관하고,
+LOG 조회에는 해당 tablespace도 적용한다. TAG 파티션에는 물리 파티션 ID를 사용한다.
+DELETE/Retention 뒤에도 입력 경계는 남을 수 있다. 정상 실행 중 SQL 결과가 0건이면
+성공적으로 조회한 RID 범위의 끝까지만 checkpoint를 전진시키며, SQL 오류에서는 전진하지 않는다.
+중지 후 재개하는 startup integrity의 별도 gap 복구와 source 재생성 감지는 유지한다.
+`OWNER.TABLE`을 지정해도 SQL의 `FROM`에는 소유자를 유지하며, `RID_RANGE` 힌트에는
+테이블명만 전달한다. 소유자를 힌트에 포함하면 힌트가 무시되어 같은 행을 반복 조회할 수 있다.
+
 체크포인트 파일: `cgi-bin/data/{id}/{dataTable}.json`
 
 ---

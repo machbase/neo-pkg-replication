@@ -227,20 +227,20 @@ class MachbaseClient {
   /**
    * owner.table 형태를 포함하여 테이블 기본 정보를 조회한다.
    * @param {string} tableName
-   * @returns {{ owner: string|null, table: string, id: number|null, type: number|null }}
+   * @returns {{ owner: string|null, table: string, id: number|string|bigint|null, type: number|null, tablespaceId: number|string|bigint|null }}
    */
   selectTableInfoQualified(tableName) {
     const qualified = this.splitQualifiedTableName(tableName);
     let rows;
     if (!qualified.owner) {
       rows = this.query(
-        'SELECT ID, TYPE FROM M$SYS_TABLES WHERE NAME = ? AND DATABASE_NAME = CURRENT_DATABASE()',
+        'SELECT ID, TYPE, TABLESPACE_ID FROM M$SYS_TABLES WHERE NAME = ? AND DATABASE_NAME = CURRENT_DATABASE()',
         [qualified.table]
       );
     } else {
       rows = this.query(
         `
-        SELECT t.ID, t.TYPE
+        SELECT t.ID, t.TYPE, t.TABLESPACE_ID
         FROM M$SYS_TABLES t
         JOIN M$SYS_USERS u
           ON t.USER_ID = u.USER_ID
@@ -252,13 +252,14 @@ class MachbaseClient {
       );
     }
     if (!rows || rows.length === 0) {
-      return { owner: qualified.owner, table: qualified.table, id: null, type: null };
+      return { owner: qualified.owner, table: qualified.table, id: null, type: null, tablespaceId: null };
     }
     return {
       owner: qualified.owner,
       table: qualified.table,
       id: rows[0].ID,
       type: rows[0].TYPE,
+      tablespaceId: rows[0].TABLESPACE_ID,
     };
   }
 

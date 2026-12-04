@@ -312,13 +312,13 @@ class SqlLikeClient {
     let rows;
     if (!qualified.owner) {
       rows = await this.query(
-        'SELECT ID, TYPE FROM M$SYS_TABLES WHERE NAME = ? AND DATABASE_NAME = CURRENT_DATABASE()',
+        'SELECT ID, TYPE, TABLESPACE_ID FROM M$SYS_TABLES WHERE NAME = ? AND DATABASE_NAME = CURRENT_DATABASE()',
         [qualified.table]
       );
     } else {
       rows = await this.query(
         `
-        SELECT t.ID, t.TYPE
+        SELECT t.ID, t.TYPE, t.TABLESPACE_ID
         FROM M$SYS_TABLES t
         JOIN M$SYS_USERS u
           ON t.USER_ID = u.USER_ID
@@ -330,13 +330,14 @@ class SqlLikeClient {
       );
     }
     if (!rows || rows.length === 0) {
-      return { owner: qualified.owner, table: qualified.table, id: null, type: null };
+      return { owner: qualified.owner, table: qualified.table, id: null, type: null, tablespaceId: null };
     }
     return {
       owner: qualified.owner,
       table: qualified.table,
       id: rows[0].ID,
       type: rows[0].TYPE,
+      tablespaceId: rows[0].TABLESPACE_ID,
     };
   }
 

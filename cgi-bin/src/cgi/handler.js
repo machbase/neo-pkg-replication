@@ -5,6 +5,7 @@ const path = require('path');
 const process = require('process');
 const service = require('service');
 const { MachbaseClient, ColumnType } = require('../db/client.js');
+const { selectTableMaxRid } = require('../db/rid.js');
 const { createQueryClient, MqttPublishClient } = require('../db/remote.js');
 const { FLAG_METADATA, FLAG_PRIMARY, FLAG_BASETIME, FLAG_SUMMARIZED } = require('../db/types.js');
 const {
@@ -1310,32 +1311,25 @@ class Handler {
     return !!storedSourceTableId && !!currentId && storedSourceTableId === currentId;
   }
 
-  static async selectFastMaxRid(client, tableType, dataTableId) {
-    const id = Handler.queryTableIdValue(dataTableId);
-    if (id == null) return null;
-
-    let rows = null;
-    if (tableType === 'TAG') {
-      rows = await client.query(
-        'SELECT TABLE_END_RID AS end_rid FROM V$STORAGE_TAG_INDEX WHERE TABLE_ID = ?',
-        [id]
-      );
-    } else if (tableType === 'LOG') {
-      rows = await client.query(
-        'SELECT END_RID AS end_rid FROM V$STORAGE_DC_TABLES WHERE ID = ?',
-        [id]
-      );
-    } else {
-      return null;
-    }
-
-    const raw = Handler.rowValue(rows && rows[0], 'end_rid', 'END_RID');
-    if (raw == null) return null;
-    const endRid = BigInt(raw);
-    return endRid > 0n ? endRid - 1n : -1n;
+  static async selectFastMaxRid(client, tableType, dataTableId, tablespaceId = null) {
+    if (tableType !== 'TAG' && tableType !== 'LOG') return null;
+    return selectTableMaxRid(client, tableType, dataTableId, tablespaceId);
   }
 
   static async selectCheckpointMaxRid(client, tableType, dataTable, dataTableId) {
+    if (tableType === 'TAG' || tableType === 'LOG') {
+      let tablespaceId = null;
+      // CGI clients are request-scoped. Resolve a missing partition ID once in
+      // this request; runtime workers retain their ID for the connection lifetime.
+      if (dataTableId == null || tableType === 'LOG') {
+        const info = await client.selectTableInfoQualified(dataTable);
+        dataTableId = info && info.id;
+        tablespaceId = info && info.tablespaceId;
+      }
+      if (dataTableId == null) return -1n;
+      const maxRid = await Handler.selectFastMaxRid(client, tableType, dataTableId, tablespaceId);
+      return maxRid == null ? -1n : maxRid;
+    }
     try {
       const fast = await Handler.selectFastMaxRid(client, tableType, dataTableId);
       if (fast !== null && fast !== undefined) return fast;
