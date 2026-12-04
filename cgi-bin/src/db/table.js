@@ -2,6 +2,7 @@
 
 const { ColumnType, Column, TableSchema, FLAG_BASETIME, FLAG_SUMMARIZED, FLAG_METADATA, FLAG_PRIMARY } = require('./types.js');
 const { MachbaseClient } = require('./client.js');
+const { normalizeTableId, selectTableMaxRid } = require('./rid.js');
 const { MachbaseStream } = require('./stream.js');
 const {
   HttpApiClient,
@@ -77,6 +78,33 @@ function _rowColumnValue(row, columnName) {
   const lower = String(columnName).toLowerCase();
   if (row[lower] != null) return row[lower];
   return null;
+}
+
+async function _resolveRidTableId(table, tableName) {
+  const info = await table.client.selectTableInfoQualified(tableName);
+  if (!info || info.id == null) return null;
+  const nextId = normalizeTableId(info.id);
+  const previousId = table._dataTableId;
+  table._dataTableId = nextId;
+  if (previousId != null && previousId !== nextId) {
+    // Recreated sources must restart at RID 0 even when the new RID already
+    // exceeds the old checkpoint. Keep the existing worker recovery signal.
+    const err = new Error('source table was recreated');
+    err.code = 'source_table_recreated';
+    err.details = { previousDataTableId: previousId, currentDataTableId: nextId };
+    throw err;
+  }
+  return nextId;
+}
+
+async function _getTableMaxRid(table, tableName, tableType) {
+  if (table._dataTableId == null && await _resolveRidTableId(table, tableName) == null) return -1n;
+  const maxRid = await selectTableMaxRid(table.client, tableType, table._dataTableId);
+  if (maxRid !== null) return maxRid;
+  // A missing storage row may indicate DROP/recreate. Resolve the ID again;
+  // never fall back to an unbounded MAX(_RID) scan while a table is absent.
+  await _resolveRidTableId(table, tableName);
+  return -1n;
 }
 
 function _toEpochMs(value) {
@@ -243,7 +271,7 @@ function _buildQueryFilter(options, context) {
  * 빈 RID 구간을 빠르게 건너뛰기 위한 next RID 탐색 SQL을 만든다.
  *
  * 의도:
- * - steady/integrity read가 빈 결과를 돌려준 경우에만 호출되어, DELETE 후 큰 RID gap을
+ * - startup integrity read가 빈 결과를 돌려준 경우에만 호출되어, DELETE 후 큰 RID gap을
  *   queryLimit 단위로 소모하느라 오래 멈춘 것처럼 보이는 현상을 줄인다.
  * - rep_target_cond / transform filter와 같은 조건을 그대로 재사용해 "실제로 다음에 복제할 row"의
  *   RID를 찾는다.
@@ -304,6 +332,7 @@ class LogTable {
     this.config = config;
     this.client = null;
     this.writer = null;
+    this._dataTableId = null;
     /** @type {TableSchema|null} */
     this.schema = null;
     /** @type {MachbaseStream|null} */
@@ -354,8 +383,15 @@ class LogTable {
     const type = String(this.config?.type || 'native').toLowerCase();
     if (type === 'native' || type === 'http') {
       this.client = _createQueryClient(this.config);
-      await this.client.connect();
-      if (type === 'http') this.writer = this.client;
+      try {
+        await this.client.connect();
+        // Source and target query clients retain their table ID per connection.
+        await _resolveRidTableId(this, this.qualifiedTable);
+        if (type === 'http') this.writer = this.client;
+      } catch (err) {
+        try { await this.close(); } catch (_) {}
+        throw err;
+      }
       return;
     }
     this.writer = _createWriter(this.config);
@@ -412,6 +448,7 @@ class LogTable {
     if (writer && writer !== client) {
       try { await writer.close(); } catch (err) { if (!firstErr) firstErr = err; }
     }
+    this._dataTableId = null;
     return firstErr;
   }
 
@@ -420,7 +457,7 @@ class LogTable {
    * @returns {bigint}
    */
   async getMaxRid() {
-    return this.client.selectMaxRid(this.qualifiedTable);
+    return _getTableMaxRid(this, this.qualifiedTable, 'LOG');
   }
 
   /**
@@ -907,6 +944,7 @@ class TagDataTable {
     this.dataTable = dataTable;
     this.config = config;
     this.client = null;
+    this._dataTableId = null;
     /** @type {string} TAG 논리 테이블명 — '_TAG_DATA_0' → 'TAG' */
     this.logicalTable = dataTable.replace(/^_/, '').replace(/_DATA_\d+$/, '');
     /** @type {TableSchema|null} */
@@ -928,7 +966,14 @@ class TagDataTable {
    */
   async open() {
     this.client = _createQueryClient(this.config);
-    await this.client.connect();
+    try {
+      await this.client.connect();
+      // Cache the physical partition ID at startup; M$ is not polled per batch.
+      await this._resolveDataTableId();
+    } catch (err) {
+      try { await this.close(); } catch (_) {}
+      throw err;
+    }
   }
 
   /**
@@ -940,15 +985,24 @@ class TagDataTable {
       try { await this.client.close(); } catch (_) {}
       this.client = null;
     }
+    this._dataTableId = null;
     return null;
   }
 
   /**
-   * 파티션의 최대 RID 조회
-   * @returns {bigint}
+   * 파티션의 물리 테이블 ID를 조회하고 연결 수명 동안 보관한다.
+   * @returns {Promise<string|null>}
+   */
+  async _resolveDataTableId() {
+    return _resolveRidTableId(this, this.dataTable);
+  }
+
+  /**
+   * 테이블의 배타적 끝 RID를 worker가 사용하는 포함 경계로 변환한다.
+   * @returns {Promise<bigint>}
    */
   async getMaxRid() {
-    return this.client.selectMaxRid(this.dataTable);
+    return _getTableMaxRid(this, this.dataTable, 'TAG');
   }
 
   /**
@@ -1092,7 +1146,7 @@ class TagDataTable {
 
   /**
    * startRid..endRid 범위에서 조건을 만족하는 첫 번째 RID를 찾는다.
-   * TAG restart integrity/steady read가 빈 결과를 돌려준 경우에만 호출한다.
+   * TAG restart integrity read가 빈 결과를 돌려준 경우에만 호출한다.
    *
    * @param {bigint} startRid
    * @param {bigint} endRid

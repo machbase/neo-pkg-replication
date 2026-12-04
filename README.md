@@ -1,3 +1,10 @@
+## LS release: 1.0.6-ls
+
+This release requires **Machbase Neo 8.5.14 or later in the 8.5 series** and is maintained on `for-8.5.14-ls`, based on version 1.0.6.
+The regular release line and its `main` branch are maintained separately.
+
+This version supports the Neo 8.5 native Appender API and improves RID boundary polling, checkpoint handling, and recovery after source table recreation. See [LS release notes](LS-RELEASE.md) for details.
+
 ## Replication
 
 Replication copies data from a source table to a target in near real time.

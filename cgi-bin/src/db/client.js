@@ -146,7 +146,33 @@ class MachbaseClient {
    */
   openAppender(table, columns) {
     const appender = this._conn.append(table);
-    return appender.withInputColumns(...columns.map(c => c.name));
+    try {
+      const names = columns.map(c => c.name);
+      if (typeof appender.withInputColumns === 'function') {
+        return appender.withInputColumns(...names);
+      }
+      // Neo 8.5's older Appender requires every implicit input column, including
+      // TAG metadata and LOG _ARRIVAL_TIME. Map by name instead of assuming that
+      // omitted columns are trailing; metadata is registered separately first.
+      const requested = names.map(name => String(name).toUpperCase());
+      const physical = appender.columns().map(name => String(name).toUpperCase());
+      for (const name of requested) {
+        if (!physical.includes(name)) throw new Error(`append column '${name}' not found in '${table}'`);
+      }
+      const positions = physical.map(name => requested.indexOf(name));
+      if (positions.length === names.length && positions.every((index, at) => index === at)) return appender;
+      return {
+        append(...values) {
+          if (values.length !== names.length) throw new Error(`append value count ${values.length} != ${names.length}`);
+          appender.append(...positions.map(index => index < 0 ? null : values[index]));
+        },
+        flush() { return appender.flush(); },
+        close() { return appender.close(); },
+      };
+    } catch (err) {
+      try { appender.close(); } catch (_) {}
+      throw err;
+    }
   }
 
   /**

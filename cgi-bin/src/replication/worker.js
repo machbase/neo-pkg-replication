@@ -336,6 +336,8 @@ class Worker {
     return { appendRows, resolved, maxSourceTagId };
   }
 
+  // Startup integrity may need to locate a surviving row after a long stop.
+  // Steady replication must advance bounded ranges instead of searching the tail.
   async _skipEmptyRidRange({ srcTable, startRid, endRid, maxRid, totalRowsWritten, checkpointStore, retry, shutdownFlag, logCtx, phase, batchSize, options, sourceTableId }) {
     const nextSearchStart = endRid + 1n;
     if (nextSearchStart > maxRid) {
@@ -444,6 +446,17 @@ class Worker {
         try {
           return { done: true, value: await srcTable.getMaxRid() };
         } catch (err) {
+          if (err && err.code === SOURCE_TABLE_RECREATED_CODE) {
+            // Cached partition IDs expose recreation without requiring a RID
+            // regression. Preserve this signal through the generic retry layer.
+            const info = await srcTable.client.selectTableInfoQualified(this.config.source.table);
+            err.details = {
+              ...(err.details || {}),
+              previousSourceTableId: _normalizeSourceTableId(this.config.sourceTableId) || '',
+              currentSourceTableId: _normalizeSourceTableId(info && info.id) || '',
+            };
+            throw err;
+          }
           return {
             done: false,
             retryable: retry.shouldRetry(err),
@@ -589,7 +602,9 @@ class Worker {
         // DELETE 후 재적재는 새 _RID가 기존 checkpoint를 계속 넘어가므로 여기서 막히지 않는다.
         // 반대로 source table DROP/recreate는 새 _RID가 0부터 다시 시작해 checkpoint보다 작아질 수 있다.
         // 역전 자체는 trigger이고, 실제 복구 판단은 source logical table id를 다시 읽어 확인한다.
-        if (cpExists && cp && !sourceRidRegressionLogged && maxRid >= 0n && startRid > maxRid) {
+        // startRid is the next unread RID; maxRid + 1 is normal caught-up idle.
+        // A regression requires the previously processed RID to exceed maxRid.
+        if (cpExists && cp && !sourceRidRegressionLogged && maxRid >= 0n && startRid > maxRid + 1n) {
           const currentSourceTableInfo = await this._getSourceTableInfo(srcTable, retry, shutdownFlag, logCtx, 'STEADY_SOURCE_TABLE');
           const currentSourceTableId = _normalizeSourceTableId(currentSourceTableInfo && currentSourceTableInfo.id);
           if (expectedSourceTableId && currentSourceTableId && expectedSourceTableId !== currentSourceTableId) {
@@ -649,27 +664,19 @@ class Worker {
         };
         const readResult = await _readRows(srcTable, startRid, endRid, batchSize, readOptions, retry, shutdownFlag, logCtx, 'STEADY_READ');
         if (readResult == null) return;
-        // fast-forward는 source SQL 결과가 진짜 0건인 empty RID gap에서만 허용한다.
-        // TAG meta lookup miss처럼 post-processing 이후 rows가 비는 경우까지 jump하면
-        // transient 문제를 만나도 checkpoint를 과하게 앞당길 수 있다.
+        // Steady replication advances only across the range just read successfully.
+        // Searching the entire unread tail for one RID can block replication for
+        // minutes under DELETE/Retention. Preserve startup gap recovery separately.
+        // Use the original SQL row count, never a metadata/transform result, and
+        // leave failed reads to the retry path without advancing the checkpoint.
         if ((readResult.sqlRowCount || 0) === 0) {
-          const skipped = await this._skipEmptyRidRange({
-            srcTable,
-            startRid,
-            endRid,
-            maxRid,
-            totalRowsWritten,
-            checkpointStore,
-            retry,
-            shutdownFlag,
-            logCtx,
-            phase: 'STEADY',
-            batchSize,
-            options: readOptions,
-            sourceTableId: saveSourceTableId,
-          });
-          if (skipped == null) return;
-          startRid = skipped.nextStartRid;
+          this._saveCheckpoint(checkpointStore, endRid, totalRowsWritten, {
+            rowsRead: 0,
+            rowsWritten: 0,
+            droppedNoMeta: 0,
+            skippedExists: 0,
+          }, endRid < maxRid, batchSize, saveSourceTableId);
+          startRid = endRid + 1n;
           continue;
         }
 
